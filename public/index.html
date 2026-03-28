@@ -183,6 +183,7 @@
             transparent 32%
           ),
           var(--panel);
+        min-height: 0;
       }
 
       h1 {
@@ -255,6 +256,8 @@
             rgba(168, 85, 247, 0.08),
             transparent 28%
           );
+        min-height: 0;
+        overflow: hidden;
       }
 
       #chat {
@@ -273,6 +276,7 @@
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.04),
           0 20px 50px rgba(0, 0, 0, 0.35);
+        min-height: 0;
       }
 
       .bubble {
@@ -315,6 +319,9 @@
         background: var(--surface);
         border-radius: 16px;
         box-shadow: 0 22px 50px rgba(0, 0, 0, 0.36);
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
       }
 
       .promptWrap {
@@ -450,7 +457,6 @@
                 placeholder="Type to start a new thread..."
                 required
               ></textarea>
-             
             </div>
             <button id="sendBtn" type="submit">Send</button>
           </form>
@@ -493,6 +499,19 @@
         deepseek: {
           label: "DeepSeek",
           models: ["deepseek-chat", "deepseek-reasoner"],
+        },
+        openrouter: {
+          label: "OpenRouter",
+          models: [
+            "openai/gpt-4o",
+            "anthropic/claude-3.5-sonnet",
+            "google/gemini-1.5-flash-001",
+            "meta-llama/llama-3.1-8b-instruct:free",
+          ],
+        },
+        qwem: {
+          label: "Qwem",
+          models: ["qwem-1", "qwem-72b", "qwem-mini"],
         },
       };
       const INITIAL_MESSAGES = [];

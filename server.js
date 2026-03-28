@@ -9,6 +9,11 @@ const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 const OPENAI_BASE_URL = (
   process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"
 ).replace(/\/+$/, "");
+const QWEM_API_KEY = process.env.QWEM_API_KEY?.trim();
+const QWEM_MODEL = process.env.QWEM_MODEL || "qwem-1";
+const QWEM_BASE_URL = (
+  process.env.QWEM_BASE_URL || "https://api.qwen.ai/v1"
+).replace(/\/+$/, "");
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY?.trim();
 const ANTHROPIC_MODEL =
   process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022";
@@ -34,6 +39,14 @@ const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-chat";
 const DEEPSEEK_BASE_URL = (
   process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com"
 ).replace(/\/+$/, "");
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY?.trim();
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "openai/gpt-4o";
+const OPENROUTER_BASE_URL = (
+  process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"
+).replace(/\/+$/, "");
+
+const OPENROUTER_SITE = process.env.OPENROUTER_SITE || "http://localhost";
+const OPENROUTER_TITLE = process.env.OPENROUTER_TITLE || "Lab Chat";
 const DEMO_FALLBACK =
   (process.env.DEMO_FALLBACK || "true").toLowerCase() !== "false";
 
@@ -77,6 +90,23 @@ const PROVIDERS = {
     baseUrl: DEEPSEEK_BASE_URL,
     defaultModel: DEEPSEEK_MODEL,
     models: ["deepseek-chat", "deepseek-reasoner"],
+  },
+  qwem: {
+    envKey: "QWEM_API_KEY",
+    baseUrl: QWEM_BASE_URL,
+    defaultModel: QWEM_MODEL,
+    models: ["qwem-1", "qwem-72b", "qwem-mini"],
+  },
+  openrouter: {
+    envKey: "OPENROUTER_API_KEY",
+    baseUrl: OPENROUTER_BASE_URL,
+    defaultModel: OPENROUTER_MODEL,
+    models: [
+      "openai/gpt-4o",
+      "anthropic/claude-3.5-sonnet",
+      "google/gemini-1.5-flash-001",
+      "meta-llama/llama-3.1-8b-instruct:free",
+    ],
   },
 };
 
@@ -124,16 +154,23 @@ function serveStatic(req, res) {
   });
 }
 
-async function callOpenAI(apiKey, model, messages) {
+async function callOpenAI(
+  apiKey,
+  model,
+  messages,
+  baseUrl = OPENAI_BASE_URL,
+  extraHeaders = {},
+) {
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY is not set");
   }
 
-  const response = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
+  const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
+      ...extraHeaders,
     },
     body: JSON.stringify({
       model,
@@ -391,6 +428,15 @@ async function callProvider(provider, model, messages) {
       return callGoogle(apiKey, model, messages);
     case "deepseek":
       return callDeepseek(apiKey, model, messages);
+    case "qwem":
+      return callOpenAI(apiKey, model, messages, QWEM_BASE_URL);
+    case "openrouter": {
+      const headers = {
+        "HTTP-Referer": OPENROUTER_SITE,
+        "X-Title": OPENROUTER_TITLE,
+      };
+      return callOpenAI(apiKey, model, messages, OPENROUTER_BASE_URL, headers);
+    }
     default:
       throw new Error("Unsupported provider");
   }
