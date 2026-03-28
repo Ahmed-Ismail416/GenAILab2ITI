@@ -50,6 +50,11 @@ const OPENROUTER_TITLE = process.env.OPENROUTER_TITLE || "Lab Chat";
 const DEMO_FALLBACK =
   (process.env.DEMO_FALLBACK || "true").toLowerCase() !== "false";
 
+// Hugging Face
+const HUGGINGFACE_API_KEY = process.env.HUGGINGFACE_API_KEY?.trim();
+const HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell";
+const HF_SPEECH_MODEL = "openai/whisper-large-v3";
+
 const PROVIDERS = {
   openai: {
     envKey: "OPENAI_API_KEY",
@@ -442,6 +447,79 @@ async function callProvider(provider, model, messages) {
   }
 }
 
+// Hugging Face Image Generation
+async function generateImage(prompt) {
+  if (!HUGGINGFACE_API_KEY) {
+    throw new Error("HUGGINGFACE_API_KEY is not set");
+  }
+
+  const response = await fetch(
+    `https://router.huggingface.co/hf-inference/models/${HF_IMAGE_MODEL}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${HUGGINGFACE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        inputs: prompt,
+        parameters: {
+          num_inference_steps: 4,
+        },
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    const error = new Error(`HF Image error: ${response.status} ${errorText}`);
+    error.status = response.status;
+    throw error;
+  }
+
+  const buffer = await response.arrayBuffer();
+  const base64 = Buffer.from(buffer).toString("base64");
+  return `data:image/jpeg;base64,${base64}`;
+}
+
+// Hugging Face Speech-to-Text
+async function transcribeAudio(audioBuffer, language = "en") {
+  if (!HUGGINGFACE_API_KEY) {
+    throw new Error("HUGGINGFACE_API_KEY is not set");
+  }
+
+  // Convert audio buffer to base64
+  const base64Audio = audioBuffer.toString("base64");
+
+  const response = await fetch(
+    `https://router.huggingface.co/hf-inference/models/${HF_SPEECH_MODEL}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${HUGGINGFACE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        inputs: base64Audio,
+        parameters: {
+          language: language,
+          task: "transcribe"
+        }
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    const error = new Error(`HF Speech error: ${response.status} ${errorText}`);
+    error.status = response.status;
+    throw error;
+  }
+
+  const data = await response.json();
+  return data.text || "";
+}
+
 function buildFallbackReply(messages, reason) {
   const lastUser =
     [...messages]
@@ -487,6 +565,52 @@ function parseBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Image Generation Endpoint
+  if (req.method === "POST" && req.url === "/api/generate-image") {
+    try {
+      const payload = await parseBody(req);
+      const prompt = payload.prompt?.trim();
+
+      if (!prompt) {
+        return sendJson(res, 400, { error: "prompt is required" });
+      }
+
+      const imageData = await generateImage(prompt);
+      return sendJson(res, 200, { image: imageData });
+    } catch (error) {
+      const message = error.message || "Image generation failed";
+      return sendJson(res, error.status || 500, { error: message });
+    }
+  }
+
+  // Speech-to-Text Endpoint
+  if (req.method === "POST" && req.url.startsWith("/api/transcribe")) {
+    try {
+      // Parse language from query string (default to English)
+      const urlObj = new URL(req.url, `http://localhost`);
+      const language = urlObj.searchParams.get("lang") || "en";
+
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+        if (chunks.reduce((acc, c) => acc + c.length, 0) > 25_000_000) {
+          return sendJson(res, 400, { error: "Audio file too large (max 25MB)" });
+        }
+      }
+      const audioBuffer = Buffer.concat(chunks);
+
+      if (audioBuffer.length === 0) {
+        return sendJson(res, 400, { error: "No audio data received" });
+      }
+
+      const text = await transcribeAudio(audioBuffer, language);
+      return sendJson(res, 200, { text });
+    } catch (error) {
+      const message = error.message || "Transcription failed";
+      return sendJson(res, error.status || 500, { error: message });
+    }
+  }
+
   if (req.method === "POST" && req.url === "/api/chat") {
     let sanitized = [];
     let provider = "openai";
