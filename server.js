@@ -467,7 +467,7 @@ async function generateImage(prompt) {
           num_inference_steps: 4,
         },
       }),
-    }
+    },
   );
 
   if (!response.ok) {
@@ -502,11 +502,12 @@ async function transcribeAudio(audioBuffer, language = "en") {
       body: JSON.stringify({
         inputs: base64Audio,
         parameters: {
-          language: language,
-          task: "transcribe"
-        }
+          // Whisper expects language inside generate_kwargs; omit unsupported task param
+          return_language: true,
+          generate_kwargs: { language },
+        },
       }),
-    }
+    },
   );
 
   if (!response.ok) {
@@ -594,7 +595,9 @@ const server = http.createServer(async (req, res) => {
       for await (const chunk of req) {
         chunks.push(chunk);
         if (chunks.reduce((acc, c) => acc + c.length, 0) > 25_000_000) {
-          return sendJson(res, 400, { error: "Audio file too large (max 25MB)" });
+          return sendJson(res, 400, {
+            error: "Audio file too large (max 25MB)",
+          });
         }
       }
       const audioBuffer = Buffer.concat(chunks);
