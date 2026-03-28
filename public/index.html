@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conversational Chat System</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap");
+
+      :root {
+        --bg: #090e1b;
+        --panel: #0f172a;
+        --surface: #111a30;
+        --surface-2: #0d1326;
+        --ink: #ecf0fb;
+        --muted: #9aa4c2;
+        --accent: #a855f7;
+        --accent-2: #22d3ee;
+        --border: rgba(255, 255, 255, 0.08);
+        --glow: 0 28px 90px rgba(0, 0, 0, 0.52);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Sora", "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(
+            circle at 12% 18%,
+            rgba(168, 85, 247, 0.18),
+            transparent 32%
+          ),
+          radial-gradient(
+            circle at 82% 10%,
+            rgba(34, 211, 238, 0.16),
+            transparent 32%
+          ),
+          linear-gradient(140deg, #070b14 0%, #080c17 38%, #060910 100%);
+        display: grid;
+        place-items: center;
+        padding: 28px;
+      }
+
+      .app {
+        width: min(1180px, 100%);
+        height: min(92vh, 940px);
+        background: linear-gradient(
+          160deg,
+          rgba(17, 24, 40, 0.92),
+          rgba(12, 18, 34, 0.94)
+        );
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        box-shadow: var(--glow);
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 260px 1fr;
+        grid-template-rows: 1fr;
+        backdrop-filter: blur(18px);
+      }
+
+      .sidebar {
+        border-right: 1px solid var(--border);
+        background: linear-gradient(
+          180deg,
+          rgba(15, 21, 37, 0.94),
+          rgba(12, 16, 28, 0.98)
+        );
+        display: grid;
+        grid-template-rows: auto 1fr;
+        padding: 6px 6px 10px;
+        gap: 8px;
+      }
+
+      .historyTop {
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        display: flex;
+        gap: 10px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+
+      .newChatBtn,
+      .clearBtn {
+        flex: 1;
+        border: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #a855f7, #7c3aed);
+        color: #f7f7fb;
+        padding: 11px 12px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        cursor: pointer;
+        box-shadow: 0 10px 24px rgba(168, 85, 247, 0.22);
+      }
+
+      .clearBtn {
+        background: linear-gradient(135deg, #22d3ee, #0ea5e9);
+        color: #07101f;
+        box-shadow: 0 10px 24px rgba(34, 211, 238, 0.22);
+      }
+
+      #historyList {
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .historyItem {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.02);
+        cursor: pointer;
+        transition:
+          border 120ms ease,
+          background 120ms ease,
+          transform 120ms ease;
+      }
+
+      .historyItem:hover {
+        background: rgba(255, 255, 255, 0.04);
+        transform: translateY(-1px);
+      }
+
+      .historyItem.active {
+        border-color: rgba(168, 85, 247, 0.5);
+        background: rgba(168, 85, 247, 0.08);
+      }
+
+      .historyTitle {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      .historyMeta {
+        margin-top: 4px;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      header {
+        padding: 18px 22px 12px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .controls {
+        display: grid;
+        gap: 10px;
+        grid-auto-flow: column;
+        grid-auto-columns: max-content;
+        align-items: center;
+        justify-content: end;
+      }
+
+      .mainPane {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        background:
+          radial-gradient(
+            circle at 18% 8%,
+            rgba(168, 85, 247, 0.1),
+            transparent 38%
+          ),
+          radial-gradient(
+            circle at 82% 0%,
+            rgba(34, 211, 238, 0.08),
+            transparent 32%
+          ),
+          var(--panel);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.65rem;
+        letter-spacing: 0.01em;
+      }
+
+      .eyebrow {
+        margin: 0 0 6px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .pill {
+        font-size: 0.82rem;
+        color: #07101f;
+        background: linear-gradient(135deg, #a855f7, #22d3ee);
+        border: 0;
+        border-radius: 999px;
+        padding: 7px 14px;
+        font-weight: 700;
+        box-shadow: 0 12px 30px rgba(168, 85, 247, 0.22);
+      }
+
+      .modelPicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .modelPicker select {
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #0c1425;
+        color: var(--ink);
+        padding: 8px 12px;
+        font: inherit;
+        min-width: 150px;
+      }
+
+      .srOnly {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .workspace {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        gap: 14px;
+        padding: 18px 20px 22px;
+        background:
+          radial-gradient(
+            circle at 80% 0%,
+            rgba(34, 211, 238, 0.06),
+            transparent 36%
+          ),
+          radial-gradient(
+            circle at 12% 30%,
+            rgba(168, 85, 247, 0.08),
+            transparent 28%
+          );
+      }
+
+      #chat {
+        overflow: auto;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        background: linear-gradient(
+          180deg,
+          rgba(17, 19, 31, 0.9),
+          rgba(12, 14, 24, 0.9)
+        );
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.04),
+          0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+
+      .bubble {
+        max-width: min(82ch, 92%);
+        padding: 13px 16px;
+        border-radius: 14px;
+        line-height: 1.64;
+        animation: pop-in 180ms ease;
+        white-space: pre-wrap;
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 34px rgba(0, 0, 0, 0.2);
+      }
+
+      .user {
+        align-self: flex-end;
+        background: linear-gradient(
+          135deg,
+          rgba(168, 85, 247, 0.16),
+          rgba(168, 85, 247, 0.28)
+        );
+        border-color: rgba(168, 85, 247, 0.5);
+      }
+
+      .assistant {
+        align-self: flex-start;
+        background: linear-gradient(
+          135deg,
+          rgba(34, 211, 238, 0.12),
+          rgba(34, 211, 238, 0.2)
+        );
+        border-color: rgba(34, 211, 238, 0.4);
+      }
+
+      form {
+        border: 1px solid var(--border);
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        background: var(--surface);
+        border-radius: 16px;
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.36);
+      }
+
+      .promptWrap {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      textarea {
+        resize: none;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        padding: 14px 14px;
+        min-height: 88px;
+        font: inherit;
+        background: #0c0f1a;
+        color: var(--ink);
+        line-height: 1.6;
+      }
+
+      .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .chip {
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        padding: 6px 10px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        font-size: 0.78rem;
+      }
+
+      form button {
+        border: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #a855f7, #22d3ee);
+        color: #05070f;
+        padding: 0 20px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      form button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      @keyframes pop-in {
+        from {
+          transform: translateY(6px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .app {
+          height: 94vh;
+          border-radius: 14px;
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+        }
+
+        .sidebar {
+          grid-row: 1;
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+        }
+
+        .workspace {
+          padding: 14px;
+          grid-template-rows: 1fr auto;
+        }
+
+        #historyList {
+          max-height: 160px;
+        }
+
+        form {
+          grid-template-columns: 1fr;
+        }
+
+        button {
+          height: 42px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <aside class="sidebar">
+        <div class="historyTop">
+          <button class="newChatBtn" id="newChatBtn" type="button">
+            New Chat
+          </button>
+          <button class="clearBtn" id="clearHistoryBtn" type="button">
+            Clear
+          </button>
+        </div>
+        <ul id="historyList"></ul>
+      </aside>
+
+      <section class="mainPane">
+        <header>
+          <div>
+            <p class="eyebrow">Multimodel Control</p>
+            <h1>Signal Console</h1>
+          </div>
+          <div class="controls">
+            <div class="pill">Context Aware</div>
+            <div class="modelPicker">
+              <label class="srOnly" for="providerSelect">Provider</label>
+              <select id="providerSelect"></select>
+              <label class="srOnly" for="modelSelect">Model</label>
+              <select id="modelSelect"></select>
+            </div>
+          </div>
+        </header>
+
+        <div class="workspace">
+          <section id="chat" aria-live="polite"></section>
+
+          <form id="chatForm">
+            <div class="promptWrap">
+              <textarea
+                id="prompt"
+                placeholder="Type to start a new thread..."
+                required
+              ></textarea>
+             
+            </div>
+            <button id="sendBtn" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const HISTORY_KEY = "chat_history_v1";
+      const HISTORY_CLEAR_MARK = "chat_history_cleared_once_v2";
+      const PROVIDER_MODELS = {
+        openai: {
+          label: "OpenAI",
+          models: [
+            "gpt-5-nano",
+            "gpt-5-mini",
+            "gpt-4.1-nano",
+            "gpt-4o-mini",
+            "gpt-4o",
+          ],
+        },
+        anthropic: {
+          label: "Anthropic",
+          models: ["claude-3-5-sonnet-20241022", "claude-3-haiku-20240307"],
+        },
+        google: {
+          label: "Google Gemini",
+          models: [
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-001",
+            "gemini-2.0-flash-lite",
+            "gemini-2.0-flash-lite-001",
+            "gemini-flash-latest",
+            "gemini-pro-latest",
+            "gemini-2.5-flash-lite",
+          ],
+        },
+        deepseek: {
+          label: "DeepSeek",
+          models: ["deepseek-chat", "deepseek-reasoner"],
+        },
+      };
+      const INITIAL_MESSAGES = [];
+
+      let chats = [];
+      let currentChatId = null;
+
+      const chat = document.getElementById("chat");
+      const historyList = document.getElementById("historyList");
+      const form = document.getElementById("chatForm");
+      const promptEl = document.getElementById("prompt");
+      const sendBtn = document.getElementById("sendBtn");
+      const newChatBtn = document.getElementById("newChatBtn");
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      const providerSelect = document.getElementById("providerSelect");
+      const modelSelect = document.getElementById("modelSelect");
+
+      function defaultProvider() {
+        return "openai";
+      }
+
+      function defaultModel(provider) {
+        const key =
+          provider && PROVIDER_MODELS[provider] ? provider : defaultProvider();
+        return PROVIDER_MODELS[key].models[0];
+      }
+
+      function ensureModel(provider, model) {
+        const models = PROVIDER_MODELS[provider]?.models || [];
+        if (models.includes(model)) return model;
+        return models[0] || defaultModel(defaultProvider());
+      }
+
+      function populateProviders() {
+        providerSelect.innerHTML = "";
+        Object.entries(PROVIDER_MODELS).forEach(([key, value]) => {
+          const opt = document.createElement("option");
+          opt.value = key;
+          opt.textContent = value.label;
+          providerSelect.appendChild(opt);
+        });
+      }
+
+      function populateModels(provider, selected) {
+        const models = PROVIDER_MODELS[provider]?.models || [];
+        modelSelect.innerHTML = "";
+        models.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+        const pick =
+          selected && models.includes(selected) ? selected : models[0];
+        modelSelect.value = pick;
+      }
+
+      function createChat(messages = INITIAL_MESSAGES) {
+        const now = Date.now();
+        return {
+          id: `${now}-${Math.random().toString(16).slice(2, 8)}`,
+          title: "Untitled",
+          updatedAt: now,
+          messages: JSON.parse(JSON.stringify(messages)),
+          provider: providerSelect.value || defaultProvider(),
+          model: modelSelect.value || defaultModel(providerSelect.value),
+        };
+      }
+
+      function loadChats() {
+        if (!localStorage.getItem(HISTORY_CLEAR_MARK)) {
+          localStorage.removeItem(HISTORY_KEY);
+          localStorage.setItem(HISTORY_CLEAR_MARK, "1");
+        }
+
+        try {
+          const stored = localStorage.getItem(HISTORY_KEY);
+          const parsed = stored ? JSON.parse(stored) : [];
+          chats = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          chats = [];
+        }
+
+        if (chats.length === 0) {
+          const initial = createChat();
+          chats = [initial];
+          currentChatId = initial.id;
+          saveChats();
+        } else {
+          chats = chats.map((chatItem) => ({
+            ...chatItem,
+            provider: chatItem.provider || defaultProvider(),
+            model: ensureModel(
+              chatItem.provider || defaultProvider(),
+              chatItem.model,
+            ),
+          }));
+          chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          currentChatId = chats[0].id;
+        }
+      }
+
+      function saveChats() {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(chats));
+      }
+
+      function getCurrentChat() {
+        return chats.find((item) => item.id === currentChatId);
+      }
+
+      function setChatTitle(chatItem) {
+        const firstUser = chatItem.messages.find(
+          (m) => m.role === "user" && m.content.trim(),
+        );
+        chatItem.title = firstUser
+          ? firstUser.content.trim().slice(0, 36)
+          : "Untitled";
+      }
+
+      function formatDate(timestamp) {
+        return new Date(timestamp).toLocaleString([], {
+          month: "short",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function renderHistoryList() {
+        historyList.innerHTML = "";
+
+        chats
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+          .forEach((chatItem) => {
+            const li = document.createElement("li");
+            li.className = `historyItem ${chatItem.id === currentChatId ? "active" : ""}`;
+            li.dataset.id = chatItem.id;
+            li.innerHTML = `
+              <p class="historyTitle">${chatItem.title || "New Chat"}</p>
+              <div class="historyMeta">${formatDate(chatItem.updatedAt || Date.now())}</div>
+            `;
+            li.addEventListener("click", () => {
+              currentChatId = chatItem.id;
+              renderConversation();
+              renderHistoryList();
+            });
+            historyList.appendChild(li);
+          });
+      }
+
+      function addBubble(message) {
+        const el = document.createElement("div");
+        el.className = `bubble ${message.role}`;
+        el.textContent = message.content;
+        chat.appendChild(el);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function renderConversation() {
+        const current = getCurrentChat();
+        if (!current) return;
+
+        providerSelect.value = current.provider || defaultProvider();
+        populateModels(providerSelect.value, current.model);
+
+        chat.innerHTML = "";
+        for (const message of current.messages) addBubble(message);
+      }
+
+      async function fetchNextAssistantReply(fullConversation) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messages: fullConversation,
+            provider: providerSelect.value,
+            model: modelSelect.value,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Request failed");
+        }
+
+        return data.reply;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const current = getCurrentChat();
+        if (!current) return;
+
+        const text = promptEl.value.trim();
+        if (!text) return;
+
+        current.messages.push({ role: "user", content: text });
+        current.updatedAt = Date.now();
+        setChatTitle(current);
+        saveChats();
+        promptEl.value = "";
+        renderConversation();
+        renderHistoryList();
+
+        sendBtn.disabled = true;
+        const waiting = { role: "assistant", content: "Thinking..." };
+        current.messages.push(waiting);
+        renderConversation();
+
+        try {
+          const windowed = current.messages.slice(-(10 + 1), -1);
+          const reply = await fetchNextAssistantReply(windowed);
+          waiting.content = reply;
+        } catch (error) {
+          waiting.content = `Error: ${error.message || "I could not generate a response right now. Please try again."}`;
+        } finally {
+          current.updatedAt = Date.now();
+          saveChats();
+          sendBtn.disabled = false;
+          renderConversation();
+          renderHistoryList();
+        }
+      });
+
+      newChatBtn.addEventListener("click", () => {
+        const chatItem = createChat();
+        chats.unshift(chatItem);
+        currentChatId = chatItem.id;
+        saveChats();
+        renderConversation();
+        renderHistoryList();
+        promptEl.focus();
+      });
+
+      clearHistoryBtn.addEventListener("click", () => {
+        chats = [];
+        currentChatId = null;
+        localStorage.removeItem(HISTORY_KEY);
+        const fresh = createChat([]);
+        chats = [fresh];
+        currentChatId = fresh.id;
+        saveChats();
+        renderConversation();
+        renderHistoryList();
+        promptEl.focus();
+      });
+
+      providerSelect.addEventListener("change", () => {
+        const provider = providerSelect.value || defaultProvider();
+        populateModels(provider, defaultModel(provider));
+        const current = getCurrentChat();
+        if (current) {
+          current.provider = provider;
+          current.model = modelSelect.value;
+          saveChats();
+          renderHistoryList();
+        }
+      });
+
+      modelSelect.addEventListener("change", () => {
+        const current = getCurrentChat();
+        if (current) {
+          current.model = modelSelect.value;
+          current.updatedAt = Date.now();
+          saveChats();
+          renderHistoryList();
+        }
+      });
+
+      populateProviders();
+      populateModels(defaultProvider(), defaultModel(defaultProvider()));
+      loadChats();
+      renderConversation();
+      renderHistoryList();
+    </script>
+  </body>
+</html>
